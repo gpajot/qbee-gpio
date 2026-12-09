@@ -52,7 +52,7 @@ class QbeeOrchestrator(AsyncExitStack):
 
     async def __aenter__(self):
         if self._power:
-            self.enter_context(self._power)
+            await self.enter_async_context(self._power)
         if self._display:
             await self._display.init()
             await self._display.stop()
@@ -60,7 +60,7 @@ class QbeeOrchestrator(AsyncExitStack):
         await self.enter_async_context(self._mqtt_client)
         await self.enter_async_context(self._udp_events)
         await self.enter_async_context(self._mqtt_events)
-        self.enter_context(self._inotify_events)
+        await self.enter_async_context(self._inotify_events)
         return self
 
     async def _process(self, event: Event) -> None:
