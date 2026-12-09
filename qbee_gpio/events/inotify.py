@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Awaitable, Callable
-from contextlib import ExitStack
+from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import Self
 
@@ -17,7 +17,7 @@ class InotifyEventsConfig(BaseModel):
     sound_driver_path: Path | None = None
 
 
-class InotifyEvents(ExitStack):
+class InotifyEvents(AsyncExitStack):
     """Receive events defining sound activity by watching sound driver path."""
 
     def __init__(
@@ -31,7 +31,7 @@ class InotifyEvents(ExitStack):
         self._watch_task = BackgroundTask(self._watch)
         self._inotify: Inotify | None = None
 
-    def __enter__(self) -> Self:
+    async def __aenter__(self) -> Self:
         if not self._config.sound_driver_path:
             return self
         self._inotify = Inotify()
@@ -39,7 +39,7 @@ class InotifyEvents(ExitStack):
         self._inotify.add_watch(
             self._config.sound_driver_path, Mask.OPEN | Mask.CLOSE_WRITE
         )
-        self.enter_context(self._watch_task)
+        await self.enter_async_context(self._watch_task)
         logger.debug("watching sound driver")
         return self
 
@@ -48,4 +48,4 @@ class InotifyEvents(ExitStack):
             raise RuntimeError("%s is not started", self)
         async for event in self._inotify:
             output = event.mask == Mask.OPEN
-            self._process(Event("unknown", Playing(output)))
+            await self._process(Event("unknown", Playing(output)))

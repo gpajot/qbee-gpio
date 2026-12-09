@@ -71,8 +71,8 @@ class MQTTClient(contextlib.AsyncExitStack):
     async def __aenter__(self):
         if self._client:
             self._closed = False
-            self.enter_context(self._connect_task)
-            self.enter_context(self._receive_task)
+            await self.enter_async_context(self._connect_task)
+            await self.enter_async_context(self._receive_task)
         return self
 
     async def __aexit__(self, exc_type, exc_val, exc_tb):
@@ -92,8 +92,8 @@ class MQTTClient(contextlib.AsyncExitStack):
                 try:
                     await self._client.__aenter__()
                     break
-                except Exception:
-                    logger.warning("could not connect, retrying...", exc_info=True)
+                except Exception as e:
+                    logger.warning("could not connect, retrying...", exc_info=e)
         self._connected.set()
         logger.info("connected to mqtt")
         for topic in self._callbacks:
@@ -105,7 +105,7 @@ class MQTTClient(contextlib.AsyncExitStack):
             self._connected.clear()
             with contextlib.suppress(aiomqtt.MqttError):
                 await self._client.__aexit__(None, None, None)
-            self._connect_task.create()
+            await self._connect_task.create()
 
     async def subscribe(self, topics: Collection[str], callback: Callback) -> None:
         if not self._client:
@@ -130,12 +130,12 @@ class MQTTClient(contextlib.AsyncExitStack):
                         message.topic.value,
                         message.payload.decode(),
                     )
-                except Exception:
+                except Exception as e:
                     logger.error(
                         "error processing message from topic %s: %s",
                         message.topic.value,
                         message.payload,
-                        exc_info=True,
+                        exc_info=e,
                     )
             else:
                 logger.warning(

@@ -1,6 +1,6 @@
 import asyncio
 import logging.config
-from contextlib import ExitStack
+from contextlib import AsyncExitStack
 from typing import Self
 
 from concurrent_tasks import BackgroundTask
@@ -20,7 +20,7 @@ class PowerConfig(BaseModel):
     standby_duration: float = 600
 
 
-class Power(ExitStack):
+class Power(AsyncExitStack):
     """Handle power and standby."""
 
     def __init__(self, config: PowerConfig):
@@ -29,21 +29,21 @@ class Power(ExitStack):
         self._standby_switch = OutputDevice(config.pin_standby)
         self._standby_task = BackgroundTask(self._standby, config.standby_duration)
 
-    def __enter__(self) -> Self:
+    async def __aenter__(self) -> Self:
         self.enter_context(self._on_switch)
         self.enter_context(self._standby_switch)
         self._standby_switch.value = True
-        self.callback(self._standby_task.cancel)
+        self.push_async_callback(self._standby_task.cancel)
         logger.debug("started power management")
         return self
 
     async def process_playing(self, playing: Playing) -> None:
         if playing:
             logger.debug("cancelling standby mode if needed")
-            self._standby_task.cancel()
+            await self._standby_task.cancel()
             await self._switch(True)
         else:
-            self._standby_task.create()
+            await self._standby_task.create()
 
     async def _standby(self, duration: float) -> None:
         if duration > 0:

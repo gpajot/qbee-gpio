@@ -43,7 +43,7 @@ async def test_lifecycle(power, on_switch, standby_switch):
         assert on_switch.value is True
         assert standby_switch.value is False
 
-    with power:
+    async with power:
         assert_standby()
         await power.process_playing(Playing(True))
         assert_on()
